@@ -1,0 +1,60 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Рандомайзер</title><style>
+*{box-sizing:border-box}body{margin:0;background:#f3ede3;color:#423429;font:16px system-ui,sans-serif}main{max-width:920px;margin:auto;padding:24px 16px 60px}header{display:flex;align-items:center;gap:14px;margin-bottom:26px}.logo{background:#947454;color:white;border-radius:20px;padding:13px;font-size:26px}h1{font-size:clamp(25px,5vw,39px);margin:8px 0}h2{font-size:20px;margin-top:0}p,small{line-height:1.55}small,.muted{color:#827364}section{background:#fffcf7;border:1px solid #e5d8c8;border-radius:20px;padding:22px;margin:16px 0;box-shadow:0 4px 18px #42342908}label{display:block;font-weight:650;margin:12px 0 6px}input,textarea,select{width:100%;font:inherit;padding:12px;border:1px solid #d7c8b7;border-radius:10px;background:#fdfaf5;color:inherit}textarea{min-height:180px;resize:vertical}button{font:inherit;font-weight:700;border:0;border-radius:12px;padding:13px 20px;background:#79583e;color:white;cursor:pointer;margin:8px 6px 0 0}button.alt{background:#eee4d7;color:#654c37}button:disabled{opacity:.45;cursor:default}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}.stat{padding:14px;background:#f4ece1;border-radius:12px}.stat b{display:block;font-size:28px}.scroll{max-height:300px;overflow:auto}table{width:100%;border-collapse:collapse;overflow-wrap:anywhere}td,th{text-align:left;padding:9px;border-bottom:1px solid #eadfd2;font-size:14px}#winners{padding:20px;background:#f1e3d0;border-radius:14px;text-align:center;overflow-wrap:anywhere}#winners strong{font-size:26px;display:block;margin:10px}.err{color:#a03925}code{overflow-wrap:anywhere;font-size:12px}a{color:#79583e} [hidden]{display:none!important}
+</style></head><body>
+<main>
+<header><div class="logo">↻</div><div><b>РАНДОМАЙЗЕР</b><div class="muted">Открытый розыгрыш • локальный инструмент</div></div></header>
+<h1>Рандомайзер</h1>
+<p>Все участники видны до старта. Один уникальный участник — один шанс. Случайные числа создаёт браузер через Web Crypto.</p>
+<section>
+<h2>1. Условия и комментарии</h2>
+<label for="post">Ссылка на конкурсную запись (для протокола)</label><input id="post" placeholder="https://vk.com/wall-…"><div class="grid"><div>
+<label for="words">Кодовые слова через запятую</label><input id="words" value="кот, кошка, собака"></div><div>
+<label for="count">Количество победителей</label><input id="count" type="number" min="1" max="100" value="1"></div></div>
+<label for="raw">Комментарии участников</label>
+<textarea id="raw" placeholder="Имя участника | ссылка на профиль или ID | комментарий"></textarea><small>Одна строка — один комментарий. Формат: имя | ID или ссылка | текст. ID можно оставить пустым (имя | | текст), но тогда однофамильцы могут объединиться. Вставляйте все комментарии, включая неподходящие. Можно загрузить текстовый файл в этом же формате.</small>
+<label for="upload">Загрузить .txt</label><input id="upload" type="file" accept=".txt,text/plain">
+<button id="prepare">Проверить и сформировать список</button><div id="error" role="alert" class="err"></div>
+</section>
+<section id="review" hidden>
+<h2>2. Открытый список участников</h2><div class="grid"><div class="stat">Комментарии<b id="total"></b></div><div class="stat">Допущено<b id="eligible"></b></div><div class="stat">Повторы<b id="duplicates"></b></div><div class="stat">Без кодового слова<b id="rejected"></b></div></div>
+<p id="warning" class="err"></p><div class="scroll">
+<table><thead><tr><th>№</th><th>Участник</th><th>ID / профиль</th><th>Комментарий</th></tr></thead><tbody id="rows"></tbody></table></div>
+<details><summary>Посмотреть исключённые комментарии</summary><div class="scroll">
+<table><tbody id="excluded"></tbody></table></div></details>
+<p><small>Контрольная сумма зафиксированного списка и условий (SHA-256):</small><br><code id="hash"></code></p>
+<button id="saveList" class="alt">Скачать список до розыгрыша</button>
+<button id="draw" disabled>Начать розыгрыш</button>
+<button id="edit" class="alt">Изменить список</button>
+</section>
+<section id="result" hidden>
+<h2>3. Результаты розыгрыша</h2><div id="winners" aria-live="polite"></div>
+<p id="stamp"></p>
+<button id="saveResult">Скачать протокол JSON</button>
+<button id="copy" class="alt">Копировать итоги</button>
+<p id="notice" class="muted"></p>
+</section>
+<p class="muted">Список и протокол содержат имена, ID и комментарии. Храните их приватно. До розыгрыша опубликуйте только SHA-256. Инструмент не подключён к ВКонтакте и не проверяет подписки. Полнота исходного списка зависит от организатора. Контрольная сумма фиксирует список, а протокол позволяет проверить соответствие случайных чисел результату, но не доказывает отсутствие повторных запусков. Для публичного конкурса запишите весь процесс без монтажных склеек.</p>
+</main>
+<script>
+'use strict';const $=id=>document.getElementById(id);let snapshot=null,digest='',result=null;const normalize=s=>s.trim().toLocaleLowerCase('ru').replace(/ё/g,'е');const tokens=s=>normalize(s).match(/[\p{L}\p{N}]+/gu)||[];const fields=['post','words','count','raw','upload','prepare'];
+function lock(v){fields.forEach(id=>$(id).disabled=v)}
+function td(tr,s){let x=document.createElement('td');x.textContent=s;tr.append(x)}
+function download(name,obj){const u=URL.createObjectURL(new Blob([JSON.stringify(obj,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}
+function randomIndex(n,trace){const bound=Math.floor(4294967296/n)*n;let x;do{x=crypto.getRandomValues(new Uint32Array(1))[0];trace.push({range:n,value:x,accepted:x<bound})}while(x>=bound);return x%n}
+function profile(s){return normalize(s).replace(/^https?:\/\//,'').replace(/^(?:www\.|m\.)?(?:vk\.com|vk\.ru)\//,'').replace(/\/$/,'').replace(/^@/,'').replace(/^id(?=\d+$)/,'')}
+
+$('upload').onchange=async()=>{const file=$('upload').files[0];
+if(!file)return;
+lock(true);
+$('error').textContent='';
+try{$('raw').value=await file.text()}
+catch{$('raw').value='';$('error').textContent='Не удалось прочитать файл. Выберите его ещё раз.'}
+finally{$('upload').value='';lock(false)}};
+$('prepare').onclick=async()=>{ $('error').textContent='';try{if(!globalThis.crypto?.subtle||!crypto.getRandomValues)throw Error('Браузер не предоставляет Web Crypto. Откройте файл в актуальном Chrome, Edge или Safari.');const words=[...new Set($('words').value.split(',').map(normalize).filter(Boolean))];if(!words.length||words.some(w=>tokens(w).length!==1||tokens(w)[0]!==w))throw Error('Введите отдельные кодовые слова через запятую.');const count=Number($('count').value);if(!Number.isInteger(count)||count<1||count>100)throw Error('Укажите от 1 до 100 победителей.');const lines=$('raw').value.split(/\r?\n/).filter(s=>s.trim());if(!lines.length)throw Error('Добавьте комментарии.');const all=lines.map((line,i)=>{const a=line.split('|');if(a.length<3||!a[0].trim()||!a.slice(2).join('|').trim())throw Error('Проверьте строку '+(i+1)+': имя | ID | комментарий.');return {name:a[0].trim(),id:a[1].trim(),comment:a.slice(2).join('|').trim()}});const seen=new Set(),eligible=[],excluded=[];let duplicates=0,rejected=0;for(const p of all){const key=p.id?'id:'+profile(p.id):'name:'+normalize(p.name);const match=tokens(p.comment).some(t=>words.includes(t));if(!match){rejected++;excluded.push({...p,reason:'Нет кодового слова'});continue}if(seen.has(key)){duplicates++;excluded.push({...p,reason:'Повтор участника'});continue}seen.add(key);eligible.push(p)}if(count>eligible.length)throw Error('Допущено '+eligible.length+' участников. Уменьшите число победителей или проверьте список.');snapshot={version:1,post:$('post').value.trim(),words,count,all,eligible,excluded};lock(true);const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(snapshot)));digest=Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('');$('hash').textContent=digest;$('total').textContent=all.length;$('eligible').textContent=eligible.length;$('duplicates').textContent=duplicates;$('rejected').textContent=rejected;$('warning').textContent=all.some(p=>!p.id)?'Есть комментарии без ID: возможна неточная проверка повторов. Рекомендуется добавить ID всем участникам.':'';$('rows').replaceChildren();eligible.forEach((p,i)=>{const tr=document.createElement('tr');[i+1,p.name,p.id||'—',p.comment].forEach(s=>td(tr,s));$('rows').append(tr)});$('excluded').replaceChildren();excluded.forEach(p=>{const tr=document.createElement('tr');[p.name,p.id,p.comment,p.reason].forEach(s=>td(tr,s));$('excluded').append(tr)});$('review').hidden=false;$('draw').disabled=false;$('edit').disabled=false;$('review').scrollIntoView({behavior:'smooth'});}catch(e){lock(false);$('error').textContent=e.message}};
+
+$('edit').onclick=()=>{snapshot=null;digest='';$('review').hidden=true;lock(false)};
+$('saveList').onclick=()=>download('randomizer-list.json',{sha256:digest,snapshot});
+$('draw').onclick=()=>{if(!snapshot||result)return;$('draw').disabled=true;$('edit').disabled=true;const pool=snapshot.eligible.map((p,i)=>({...p,number:i+1})),trace=[],winners=[];for(let i=0;i<snapshot.count;i++){const j=randomIndex(pool.length,trace);winners.push(pool.splice(j,1)[0])}result={sha256:digest,snapshot,algorithm:'Uniform rejection sampling of Uint32 values; remove chosen entry from ordered pool',trace,winners,finishedAt:new Date().toISOString()};$('result').hidden=false;$('winners').textContent='Определяем победителей…';$('result').scrollIntoView({behavior:'smooth'});$('saveResult').disabled=true;$('copy').disabled=true;setTimeout(()=>{$('winners').replaceChildren();winners.forEach((p,i)=>{const t=document.createElement('strong');t.textContent='🎉 '+(i+1)+'. '+p.name;const d=document.createElement('div');d.textContent='Участник №'+p.number+' • '+p.comment;$('winners').append(t,d)});$('stamp').textContent='Дата и время: '+new Date(result.finishedAt).toLocaleString('ru-RU');$('saveResult').disabled=false;$('copy').disabled=false},850)};
+$('saveResult').onclick=()=>{if(result)download('randomizer-results.json',result)};
+$('copy').onclick=async()=>{try{await navigator.clipboard.writeText('Итоги розыгрыша\n'+result.winners.map((p,i)=>(i+1)+'. '+p.name+' (№'+p.number+')').join('\n')+'\nУчастников: '+snapshot.eligible.length+'\nSHA-256: '+digest);$('notice').textContent='Итоги скопированы.'}catch(e){$('notice').textContent='Копирование недоступно в браузере. Скачайте протокол.'}};
+</script></body></html>
