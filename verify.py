@@ -1,4 +1,4 @@
-"""Verify a downloaded version 1, 2 or 3 draw protocol: python verify.py results.json."""
+"""Verify a downloaded version 1 to 4 draw protocol: python verify.py results.json."""
 import hashlib, json, sys, re
 
 def require(condition, message):
@@ -12,7 +12,7 @@ def profile(s):
     return re.sub(r'^id(?=\d+$)','',s)
 
 def verify(r):
-    s=r['snapshot']; require(type(s['version']) is int and s['version'] in (1,2,3),'Unsupported version')
+    s=r['snapshot']; require(type(s['version']) is int and s['version'] in (1,2,3,4),'Unsupported version')
     digest=hashlib.sha256(json.dumps(s,ensure_ascii=False,separators=(',',':')).encode()).hexdigest()
     require(digest==r['sha256'],'Hash mismatch')
     require(isinstance(s['words'], list) and (s['words'] or s['version']==3) and
@@ -21,9 +21,19 @@ def verify(r):
     require(isinstance(s['all'], list) and isinstance(r['trace'], list), 'Invalid lists')
     modern=s['version']>=2
     pets=s['pets'] if modern else False
-    groups={'кот':'Кошки','кошка':'Кошки','собака':'Собаки'}
-    require(type(pets) is bool and (not pets or (s['count']==2 and
-            {groups.get(w) for w in s['words']}==set(groups.values()))),'Invalid groups')
+    if s['version']==4:
+        categories=s['categories']
+        require(pets is True and isinstance(categories,list) and len(categories)==s['count']
+                and all(isinstance(row,list) and row for row in categories)
+                and [w for row in categories for w in row]==s['words']
+                and len(set(s['words']))==len(s['words']),'Invalid categories')
+        labels=[' / '.join(row) for row in categories]
+        groups={word:label for row,label in zip(categories,labels) for word in row}
+    else:
+        labels=['Кошки','Собаки']
+        groups={'кот':'Кошки','кошка':'Кошки','собака':'Собаки'}
+        require(type(pets) is bool and (not pets or (s['count']==2 and
+                {groups.get(w) for w in s['words']}==set(groups.values()))),'Invalid groups')
     def name(p): return ' '.join(norm(p['name']).split())
     def uid(p): return profile(re.split('[?#]',p['id'])[0])
     ids={}
@@ -53,7 +63,7 @@ def verify(r):
         require(len(winners)<s['count'],'Extra trace')
         candidates=pool
         if pets:
-            group=('Кошки','Собаки')[len(winners)]
+            group=labels[len(winners)]
             candidates=[p for p in pool if p['group']==group]
         n=len(candidates); x=t['value']; require(len(winners)<s['count'] and n>0 and type(t['range']) is int and t['range']==n and type(x) is int and 0<=x<2**32,'Invalid trace')
         accepted=x<(2**32//n)*n; require(t['accepted'] is accepted,'Invalid acceptance')
