@@ -44,7 +44,6 @@ summary{cursor:pointer;padding:12px 0}
 #winners strong{font-size:24px;display:block;margin:10px}
 .err{color:#aa2929;margin-top:8px}
 code,.caption{overflow-wrap:anywhere}
-main>p.muted{background:#ffffffa8;padding:15px 22px;border-radius:18px;color:#294a3d}
 [hidden]{display:none!important}
 @media(max-width:850px){#start{display:flex;flex-direction:column;gap:18px}aside{flex-direction:row;min-height:110px}aside svg{width:32%;max-width:160px}.caption{padding:8px}main{padding:16px 0}h1{font-size:clamp(30px,8.6vw,58px)}}
 @media(max-width:540px){#start .grid{grid-template-columns:1fr;gap:0}.line{flex-wrap:wrap}button{width:100%}input,textarea{font-size:16px}.caption{font-size:13px}.caption b{font-size:16px}}
@@ -114,7 +113,6 @@ main>p.muted{background:#ffffffa8;padding:15px 22px;border-radius:18px;color:#29
 <button id="copy" class="alt">Копировать итоги</button>
 <p id="notice" class="muted"></p>
 </section>
-<p class="muted">Список и протокол содержат имена, ID и комментарии. Храните их приватно. До розыгрыша опубликуйте только SHA-256. Инструмент не подключён к ВКонтакте и не проверяет подписки. Полнота исходного списка зависит от организатора. Контрольная сумма фиксирует список, а протокол позволяет проверить соответствие случайных чисел результату, но не доказывает отсутствие повторных запусков. Для публичного конкурса запишите весь процесс без монтажных склеек.</p>
 </main>
 <script>
 'use strict';const $=id=>document.getElementById(id);let snapshot=null,digest='',result=null;const normalize=s=>s.trim().toLocaleLowerCase('ru').replace(/ё/g,'е');const tokens=s=>normalize(s).match(/[\p{L}\p{N}]+/gu)||[];const fields=['post','words','count','raw','upload','prepare','pets'];
@@ -163,13 +161,59 @@ snapshot={version:2,pets,post:$('post').value.trim(),words,count,all,eligible,ex
 
 $('edit').onclick=()=>{snapshot=null;digest='';$('review').hidden=true;lock(false);$('start').scrollIntoView()};
 $('saveList').onclick=()=>download('randomizer-list.json',{sha256:digest,snapshot});
+function celebrate(){
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  const canvas=document.createElement('canvas');
+  const ctx=canvas.getContext('2d');
+  if(!ctx)return;
+  canvas.setAttribute('aria-hidden','true');
+  canvas.style.cssText='position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:10';
+  const w=innerWidth,h=innerHeight,scale=Math.min(devicePixelRatio,2);
+  canvas.width=w*scale;
+  canvas.height=h*scale;
+  ctx.scale(scale,scale);
+  const box=$('winners').getBoundingClientRect();
+  const y=Math.min(h*.85,box.bottom);
+  const colors=['#00b884','#ffad00','#ff5383','#694bfc','#009aff','#dde800'];
+  const pieces=Array.from({length:156},(_,i)=>{
+    const side=i%2?1:-1;
+    return {
+      x:side===1?box.left:box.right,
+      vx:side*box.width*(.08+Math.random()*.7),
+      vy:Math.sqrt(2*950*Math.max(120,y-14))*(.48+Math.random()*.56),
+      spin:Math.random()*18-9,delay:Math.random()*.15,
+      color:colors[Math.floor(Math.random()*colors.length)]
+    };
+  });
+  document.body.append(canvas);
+  const start=performance.now();
+  function frame(now){
+    const elapsed=(now-start)/1000;
+    if(elapsed>=2.6){canvas.remove();return}
+    ctx.clearRect(0,0,w,h);
+    ctx.globalAlpha=Math.min(1,(2.6-elapsed)*2);
+    for(const p of pieces){
+      const t=elapsed-p.delay;
+      if(t<0)continue;
+      ctx.save();
+      ctx.translate(p.x+p.vx*(1-Math.exp(-1.6*t))+10*Math.sin(t*p.spin),y-p.vy*t+475*t*t);
+      ctx.rotate(p.spin*t);
+      ctx.scale(Math.cos(t*10+p.spin),1);
+      ctx.fillStyle=p.color;
+      ctx.fillRect(-3,-6,6,12);
+      ctx.restore();
+    }
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+}
 $('draw').onclick=()=>{if(!snapshot||result)return;$('draw').disabled=true;$('edit').disabled=true;const pool=snapshot.eligible.map((p,i)=>({...p,number:i+1})),trace=[],winners=[];for(let i=0;i<snapshot.count;i++){const candidates=snapshot.pets?pool.filter(p=>p.group===['Кошки','Собаки'][i]):pool;
 const winner=candidates[randomIndex(candidates.length,trace)];
 winners.push(winner);
 pool.splice(pool.indexOf(winner),1);
 }result={sha256:digest,snapshot,algorithm:snapshot.pets?'Uniform Uint32 rejection sampling per group: cats, dogs':'Uniform rejection sampling of Uint32 values; remove chosen entry from ordered pool',trace,winners,finishedAt:new Date().toISOString()};document.querySelector('.caption b').textContent='Розыгрыш завершён';
 document.querySelector('.caption span').textContent=winners.map(p=>p.name).join(' • ');
-$('result').hidden=false;$('winners').textContent='Определяем победителей…';$('result').scrollIntoView({behavior:'smooth'});$('saveResult').disabled=true;$('copy').disabled=true;setTimeout(()=>{$('winners').replaceChildren();winners.forEach((p,i)=>{const t=document.createElement('strong');t.textContent='🎉 '+(p.group?p.group+' — ':(i+1)+'. ')+p.name;const d=document.createElement('div');d.textContent='Участник №'+p.number+' • '+p.comment;$('winners').append(t,d)});$('stamp').textContent='Дата и время: '+new Date(result.finishedAt).toLocaleString('ru-RU');$('saveResult').disabled=false;$('copy').disabled=false},850)};
+$('result').hidden=false;$('winners').textContent='Определяем победителей…';$('result').scrollIntoView({behavior:'smooth'});$('saveResult').disabled=true;$('copy').disabled=true;setTimeout(()=>{$('winners').replaceChildren();winners.forEach((p,i)=>{const t=document.createElement('strong');t.textContent='🎉 '+(p.group?p.group+' — ':(i+1)+'. ')+p.name;const d=document.createElement('div');d.textContent='Участник №'+p.number+' • '+p.comment;$('winners').append(t,d)});$('stamp').textContent='Дата и время: '+new Date(result.finishedAt).toLocaleString('ru-RU');$('saveResult').disabled=false;$('copy').disabled=false;celebrate()},850)};
 $('saveResult').onclick=()=>{if(result)download('randomizer-results.json',result)};
 $('copy').onclick=async()=>{try{await navigator.clipboard.writeText('Итоги розыгрыша\n'+result.winners.map((p,i)=>(p.group?p.group+' — ':(i+1)+'. ')+p.name+' (№'+p.number+')').join('\n')+'\nУчастников: '+snapshot.eligible.length+'\nSHA-256: '+digest);$('notice').textContent='Итоги скопированы.'}catch(e){$('notice').textContent='Копирование недоступно в браузере. Скачайте протокол.'}};
 </script></body></html>
