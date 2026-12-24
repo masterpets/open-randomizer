@@ -41,7 +41,9 @@ table{width:100%;border-collapse:collapse;overflow-wrap:anywhere}
 td,th{text-align:left;padding:9px;border-bottom:1px solid #cde7de;font-size:14px}
 summary{cursor:pointer;padding:12px 0}
 #winners{text-align:center;overflow-wrap:anywhere;background:linear-gradient(120deg,#b3ffde,#f4ff99)}
-#winners strong{font-size:24px;display:block;margin:10px}
+#winners strong{display:block;font-size:clamp(18px,4.6vw,24px);line-height:1.28;text-wrap:balance;margin-bottom:6px}
+.winner{padding:9px 0;font-size:clamp(16px,4vw,19px);line-height:1.4}
+.winner+.winner{border-top:1px solid #11704e35;margin-top:8px;padding-top:16px}
 .err{color:#aa2929;margin-top:8px}
 code,.caption{overflow-wrap:anywhere}
 [hidden]{display:none!important}
@@ -59,7 +61,7 @@ code,.caption{overflow-wrap:anywhere}
 <small id="hint">Категории разделяйте запятыми, а слова одной категории — знаком / (например, красный/алый, синий).</small>
 <div class="line"><label for="raw">Комментарии участников</label>
 <label class="load">↑ Загрузить .txt<input id="upload" type="file" accept=".txt,text/plain"></label></div>
-<textarea id="raw" placeholder="Имя | ID или ссылка на профиль | комментарий"></textarea>
+<textarea id="raw" placeholder="Имя и фамилия | ID или ссылка на профиль | комментарий"></textarea>
 <small>Одна строка — один комментарий. Без ID повторы проверяются по имени. Пример без ID — Анна Иванова || Кот Барсик</small>
 <button id="prepare">Проверить список</button><div id="error" role="alert" class="err"></div>
 </article>
@@ -174,6 +176,23 @@ snapshot={...(pets?{categories}:{}),version:pets?4:words.length?2:3,pets,post:$(
 
 $('edit').onclick=()=>{snapshot=null;digest='';$('review').hidden=true;lock(false);$('start').scrollIntoView()};
 $('saveList').onclick=()=>download('randomizer-list.json',{sha256:digest,snapshot});
+function winnerTitle(p){
+  return '🎉 Участник\u00a0№'+p.number+'\u00a0— '+p.name;
+}
+function winnerComment(p){
+  return p.comment.replace(/^(кот|кошка|собака)\s+(?=\S)/iu,
+    (_,word)=>'«'+word[0].toUpperCase()+word.slice(1).toLowerCase()+'» ');
+}
+function showWinner(p){
+  const row=document.createElement('div');
+  row.className='winner';
+  const title=document.createElement('strong');
+  title.textContent=winnerTitle(p);
+  const comment=document.createElement('div');
+  comment.textContent=winnerComment(p);
+  row.append(title,comment);
+  $('winners').append(row);
+}
 function celebrate(){
   if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
   const canvas=document.createElement('canvas');
@@ -226,7 +245,7 @@ winners.push(winner);
 pool.splice(pool.indexOf(winner),1);
 }result={sha256:digest,snapshot,algorithm:snapshot.pets?'Uniform Uint32 rejection sampling per category in input order':'Uniform rejection sampling of Uint32 values; remove chosen entry from ordered pool',trace,winners,finishedAt:new Date().toISOString()};document.querySelector('.caption b').textContent='Розыгрыш завершён';
 document.querySelector('.caption span').textContent=winners.map(p=>p.name).join(' • ');
-$('result').hidden=false;$('winners').textContent='Определяем победителей…';$('result').scrollIntoView({behavior:'smooth'});$('saveResult').disabled=true;$('copy').disabled=true;setTimeout(()=>{$('winners').replaceChildren();winners.forEach((p,i)=>{const t=document.createElement('strong');t.textContent='🎉 '+(p.group?p.group+' — ':(i+1)+'. ')+p.name;const d=document.createElement('div');d.textContent='Участник №'+p.number+' • '+p.comment;$('winners').append(t,d)});$('stamp').textContent='Дата и время: '+new Date(result.finishedAt).toLocaleString('ru-RU');$('saveResult').disabled=false;$('copy').disabled=false;celebrate()},850)};
+$('result').hidden=false;$('winners').textContent='Определяем победителей…';$('result').scrollIntoView({behavior:'smooth'});$('saveResult').disabled=true;$('copy').disabled=true;setTimeout(()=>{$('winners').replaceChildren();winners.forEach(showWinner);$('stamp').textContent='Дата и время: '+new Date(result.finishedAt).toLocaleString('ru-RU');$('saveResult').disabled=false;$('copy').disabled=false;celebrate()},850)};
 $('saveResult').onclick=()=>{if(result)download('randomizer-results.json',result)};
-$('copy').onclick=async()=>{try{await navigator.clipboard.writeText('Итоги розыгрыша\n'+result.winners.map((p,i)=>(p.group?p.group+' — ':(i+1)+'. ')+p.name+' (№'+p.number+')').join('\n')+'\nУчастников: '+snapshot.eligible.length+'\nSHA-256: '+digest);$('notice').textContent='Итоги скопированы.'}catch(e){$('notice').textContent='Копирование недоступно в браузере. Скачайте протокол.'}};
+$('copy').onclick=async()=>{try{await navigator.clipboard.writeText('Итоги розыгрыша\n'+result.winners.map(p=>winnerTitle(p)+'\n'+winnerComment(p)).join('\n\n')+'\nУчастников: '+snapshot.eligible.length+'\nSHA-256: '+digest);$('notice').textContent='Итоги скопированы.'}catch(e){$('notice').textContent='Копирование недоступно в браузере. Скачайте протокол.'}};
 </script></body></html>
