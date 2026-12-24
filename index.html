@@ -49,6 +49,34 @@ code,.caption{overflow-wrap:anywhere}
 [hidden]{display:none!important}
 @media(max-width:850px){#start{display:flex;flex-direction:column;gap:18px}aside{flex-direction:row;min-height:110px}aside svg{width:32%;max-width:160px}.caption{padding:8px}main{padding:16px 0}h1{font-size:clamp(30px,8.6vw,58px)}}
 @media(max-width:540px){#start .grid{grid-template-columns:1fr;gap:0}.line{flex-wrap:wrap}button{width:100%}input,textarea{font-size:16px}.caption{font-size:13px}.caption b{font-size:16px}}
+#finalStage{display:grid;grid-template-columns:minmax(0,1fr);align-items:center;min-height:100vh;min-height:100dvh;padding:14px 0}
+#result{margin:0}
+#unbox{position:fixed;inset:0;z-index:8;display:flex;flex-direction:column;justify-content:center;align-items:center;pointer-events:none}
+#unbox:before{content:"";position:absolute;inset:0;background:radial-gradient(circle at 50% 58%,#fffeca,transparent 58%),repeating-conic-gradient(at 50% 58%,#ffffff26 0 8deg,transparent 8deg 16deg),linear-gradient(135deg,#62eccb,#bdfd87 62%,#ffe95c)}
+.countdown{position:relative;text-align:center;font-size:clamp(17px,4vw,25px);font-weight:700}
+#seconds{display:block;color:#006449;font:1000 min(28vw,22vh,160px)/1.2 "Arial Black",system-ui;text-shadow:0 5px white,0 9px 16px #03573632}
+#gift{position:relative;width:min(78vw,52vh,380px);overflow:visible}
+.parcel,.lid{transform-origin:160px 245px}
+.lid{transform-origin:160px 112px}
+#unbox.open:before,.open .countdown{opacity:0}
+.open #gift{opacity:0}
+@media(prefers-reduced-motion:no-preference){
+  #unbox:not(.open) .parcel{animation:wiggle 1s infinite}
+  #unbox:not(.open) #seconds{animation:beat 1s infinite}
+  .open .lid{animation:lift .72s ease-out forwards}
+  .open .parcel{animation:dropBox .68s .12s ease-in forwards}
+  #unbox.open:before{transition:opacity .55s .09s}
+  .open #gift{transition:opacity .32s .38s}
+  .revealing #winners{animation:rise .86s cubic-bezier(.18,.85,.27,1.15) both}
+  .revealing .winner{animation:popName .58s .3s ease-out both}
+  .revealing .winner:nth-child(even){animation-delay:.47s}
+}
+@keyframes wiggle{0%,45%,100%{transform:none}10%{transform:rotate(-5deg)}22%{transform:rotate(5deg) translateY(-6px)}33%{transform:rotate(-2deg)}}
+@keyframes beat{0%{transform:scale(.7)}18%{transform:scale(1.09)}38%,100%{transform:none}}
+@keyframes lift{to{transform:translate(130px,-275px) rotate(58deg);opacity:0}}
+@keyframes dropBox{to{transform:translateY(200px) scale(.6)}}
+@keyframes rise{from{transform:translateY(var(--from)) scale(.15);opacity:0}to{transform:none;opacity:1}}
+@keyframes popName{from{transform:translateY(54px);opacity:0}to{transform:none;opacity:1}}
 </style></head><body>
 <main>
 <section id="start">
@@ -108,6 +136,7 @@ code,.caption{overflow-wrap:anywhere}
 <button id="draw" disabled>Начать розыгрыш</button>
 <button id="edit" class="alt">Изменить список</button>
 </section>
+<div id="finalStage" hidden>
 <section id="result" hidden>
 <h2>3. Результаты розыгрыша</h2><div id="winners" aria-live="polite"></div>
 <p id="stamp"></p>
@@ -115,7 +144,44 @@ code,.caption{overflow-wrap:anywhere}
 <button id="copy" class="alt">Копировать итоги</button>
 <p id="notice" class="muted"></p>
 </section>
+</div>
 </main>
+<div id="unbox" hidden>
+  <div class="countdown" role="status">До объявления победителей<b id="seconds">5</b></div>
+  <svg id="gift" aria-hidden="true" viewBox="0 0 320 280">
+    <defs>
+      <linearGradient id="berry" x2=".8" y2="1">
+        <stop stop-color="#ffabb2"/><stop offset=".25" stop-color="#ff5577"/><stop offset=".75" stop-color="#ed175b"/><stop offset="1" stop-color="#a30356"/>
+      </linearGradient>
+      <linearGradient id="silk">
+        <stop stop-color="#e98008"/><stop offset=".18" stop-color="#ffe242"/><stop offset=".39" stop-color="#fff5a2"/><stop offset=".68" stop-color="#ffca16"/><stop offset="1" stop-color="#f38a00"/>
+      </linearGradient>
+      <linearGradient id="loop" x2=".4" y2="1">
+        <stop stop-color="#fff9ac"/><stop offset=".42" stop-color="#ffcf19"/><stop offset=".84" stop-color="#ea7500"/><stop offset="1" stop-color="#ab3106"/>
+      </linearGradient>
+      <g id="ear">
+        <path d="M162 89C119 -10 59 19 75 58Q83 90 162 89" fill="url(#loop)"/>
+        <path d="M149 83C111 31 74 40 84 60Q99 81 149 83" fill="#b34906"/>
+        <path d="M149 83Q110 81 95 71Q112 46 149 83" fill="url(#silk)"/>
+        <path d="M82 42Q98 18 131 49" stroke="#fff9bf" stroke-width="4" fill="none" stroke-linecap="round"/>
+      </g>
+    </defs>
+    <ellipse cx="160" cy="248" rx="105" ry="12" fill="#007553" opacity=".19"/>
+    <g class="parcel">
+      <rect x="61" y="115" width="198" height="130" rx="14" fill="url(#berry)"/>
+      <path d="M139 119h42v126h-42z" fill="url(#silk)"/>
+      <path d="M61 125h198v20L61 137z" fill="#741544" opacity=".24"/>
+      <rect id="mouth" x="61" y="109" width="198" height="21" rx="10" fill="#fff9a0"/>
+      <g class="lid">
+        <use href="#ear"/><use href="#ear" transform="translate(320) scale(-1 1)"/>
+        <rect x="137" y="64" width="46" height="37" rx="14" fill="url(#silk)"/>
+        <rect x="46" y="87" width="228" height="46" rx="10" fill="url(#berry)"/>
+        <path d="M139 87h42v46h-42z" fill="url(#silk)"/>
+        <path d="M56 91H262" stroke="#fff" opacity=".45" stroke-width="3" stroke-linecap="round"/>
+      </g>
+    </g>
+  </svg>
+</div>
 <script>
 'use strict';const $=id=>document.getElementById(id);let snapshot=null,digest='',result=null;const normalize=s=>s.trim().toLocaleLowerCase('ru').replace(/ё/g,'е');const tokens=s=>normalize(s).match(/[\p{L}\p{N}]+/gu)||[];const fields=['post','words','count','raw','upload','prepare','pets'];
 function lock(v){fields.forEach(id=>$(id).disabled=v)}
@@ -193,7 +259,44 @@ function showWinner(p){
   row.append(title,comment);
   $('winners').append(row);
 }
-function celebrate(){
+function countdown(winners){
+  const stage=$('unbox');
+  $('saveResult').disabled=$('copy').disabled=true;
+  document.querySelector('main').inert=true;
+  stage.hidden=false;
+  const start=performance.now();
+  function tick(){
+    const remaining=5000-(performance.now()-start);
+    if(remaining>0){
+      const seconds=Math.ceil(remaining/1000);
+      $('seconds').textContent=seconds;
+      setTimeout(tick,Math.ceil(remaining-(seconds-1)*1000));
+      return;
+    }
+    const mouth=$('mouth').getBoundingClientRect();
+    const y=mouth.top+mouth.height/2;
+    document.querySelector('.caption b').textContent='Розыгрыш завершён';
+    document.querySelector('.caption span').textContent=winners.map(p=>p.name).join(' • ');
+    $('finalStage').hidden=false;
+    $('result').hidden=false;
+    winners.forEach(showWinner);
+    $('stamp').textContent='Дата и время: '+new Date(result.finishedAt).toLocaleString('ru-RU');
+    $('finalStage').scrollIntoView({block:'start',behavior:'instant'});
+    const box=$('winners').getBoundingClientRect();
+    $('result').style.setProperty('--from',(y-box.top-box.height/2)+'px');
+    $('result').classList.add('revealing');
+    stage.classList.add('open');
+    document.querySelector('main').inert=false;
+    $('saveResult').disabled=$('copy').disabled=false;
+    setTimeout(()=>{
+      stage.hidden=true;
+      $('result').classList.remove('revealing');
+    },1150);
+    celebrate(y);
+  }
+  setTimeout(tick,1000);
+}
+function celebrate(y){
   if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
   const canvas=document.createElement('canvas');
   const ctx=canvas.getContext('2d');
@@ -204,14 +307,13 @@ function celebrate(){
   canvas.width=w*scale;
   canvas.height=h*scale;
   ctx.scale(scale,scale);
-  const box=$('winners').getBoundingClientRect();
-  const y=Math.min(h*.85,box.bottom);
+
   const colors=['#00b884','#ffad00','#ff5383','#694bfc','#009aff','#dde800'];
   const pieces=Array.from({length:156},(_,i)=>{
     const side=i%2?1:-1;
     return {
-      x:side===1?box.left:box.right,
-      vx:side*box.width*(.08+Math.random()*.7),
+      x:w/2+side*Math.random()*30,
+      vx:side*Math.min(w,1200)*(.04+Math.random()*.64),
       vy:Math.sqrt(2*950*Math.max(120,y-14))*(.48+Math.random()*.56),
       spin:Math.random()*18-9,delay:Math.random()*.15,
       color:colors[Math.floor(Math.random()*colors.length)]
@@ -243,9 +345,9 @@ $('draw').onclick=()=>{if(!snapshot||result)return;$('draw').disabled=true;$('ed
 const winner=candidates[randomIndex(candidates.length,trace)];
 winners.push(winner);
 pool.splice(pool.indexOf(winner),1);
-}result={sha256:digest,snapshot,algorithm:snapshot.pets?'Uniform Uint32 rejection sampling per category in input order':'Uniform rejection sampling of Uint32 values; remove chosen entry from ordered pool',trace,winners,finishedAt:new Date().toISOString()};document.querySelector('.caption b').textContent='Розыгрыш завершён';
-document.querySelector('.caption span').textContent=winners.map(p=>p.name).join(' • ');
-$('result').hidden=false;$('winners').textContent='Определяем победителей…';$('result').scrollIntoView({behavior:'smooth'});$('saveResult').disabled=true;$('copy').disabled=true;setTimeout(()=>{$('winners').replaceChildren();winners.forEach(showWinner);$('stamp').textContent='Дата и время: '+new Date(result.finishedAt).toLocaleString('ru-RU');$('saveResult').disabled=false;$('copy').disabled=false;celebrate()},850)};
+}result={sha256:digest,snapshot,algorithm:snapshot.pets?'Uniform Uint32 rejection sampling per category in input order':'Uniform rejection sampling of Uint32 values; remove chosen entry from ordered pool',trace,winners,finishedAt:new Date().toISOString()};
+countdown(winners);
+};
 $('saveResult').onclick=()=>{if(result)download('randomizer-results.json',result)};
 $('copy').onclick=async()=>{try{await navigator.clipboard.writeText('Итоги розыгрыша\n'+result.winners.map(p=>winnerTitle(p)+'\n'+winnerComment(p)).join('\n\n')+'\nУчастников: '+snapshot.eligible.length+'\nSHA-256: '+digest);$('notice').textContent='Итоги скопированы.'}catch(e){$('notice').textContent='Копирование недоступно в браузере. Скачайте протокол.'}};
 </script></body></html>
