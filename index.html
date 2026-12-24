@@ -53,10 +53,10 @@ code,.caption{overflow-wrap:anywhere}
 <article>
 <h1>Рандомайзер</h1>
 <label for="post">Ссылка на конкурсную запись</label><input id="post" placeholder="https://vk.com/wall-…"><div class="grid"><div>
-<label for="words">Кодовые слова</label><input id="words" value="кот, кошка, собака"></div><div>
+<label for="words">Кодовые слова <small>(необязательно)</small></label><input id="words" autocomplete="off"></div><div>
 <label for="count">Победителей</label><input id="count" type="number" min="1" max="100" value="2"></div></div>
-<label class="rule"><input type="checkbox" id="pets" checked>По одному победителю среди кошек и собак</label>
-<small id="hint">Кот и кошка входят в одну группу. Учитывается первый подходящий комментарий каждого участника.</small>
+<label class="rule"><input type="checkbox" id="pets">По одному победителю среди кошек и собак</label>
+<small id="hint">Если поле пустое, для двух групп используются слова «кот», «кошка» и «собака».</small>
 <div class="line"><label for="raw">Комментарии участников</label>
 <label class="load">↑ Загрузить .txt<input id="upload" type="file" accept=".txt,text/plain"></label></div>
 <textarea id="raw" placeholder="Имя | ID или ссылка на профиль | комментарий"></textarea>
@@ -127,7 +127,7 @@ function syncMode(){
   const pets=$('pets').checked;
   $('count').readOnly=pets;
   if(pets)$('count').value=2;
-  $('hint').textContent=pets?'Кот и кошка входят в одну группу. Учитывается первый подходящий комментарий каждого участника.':'Любые кодовые слова через запятую. У каждого участника один шанс.';
+  $('hint').textContent=pets?'Если поле пустое, для двух групп используются слова «кот», «кошка» и «собака».':'Введите слова через запятую или оставьте поле пустым, чтобы учитывать все комментарии.';
 }
 $('pets').onchange=syncMode;
 syncMode();
@@ -138,7 +138,8 @@ $('error').textContent='';
 try{$('raw').value=await file.text()}
 catch{$('raw').value='';$('error').textContent='Не удалось прочитать файл. Выберите его ещё раз.'}
 finally{$('upload').value='';lock(false)}};
-$('prepare').onclick=async()=>{ $('error').textContent='';try{if(!globalThis.crypto?.subtle||!crypto.getRandomValues)throw Error('Браузер не предоставляет Web Crypto. Откройте файл в актуальном Chrome, Edge или Safari.');const words=[...new Set($('words').value.split(',').map(normalize).filter(Boolean))];if(!words.length||words.some(w=>tokens(w).length!==1||tokens(w)[0]!==w))throw Error('Введите отдельные кодовые слова через запятую.');const pets=$('pets').checked;
+$('prepare').onclick=async()=>{ $('error').textContent='';try{if(!globalThis.crypto?.subtle||!crypto.getRandomValues)throw Error('Браузер не предоставляет Web Crypto. Откройте файл в актуальном Chrome, Edge или Safari.');const words=[...new Set($('words').value.split(',').map(normalize).filter(Boolean))];if(words.some(w=>tokens(w).length!==1||tokens(w)[0]!==w))throw Error('Введите отдельные кодовые слова через запятую.');const pets=$('pets').checked;
+if(pets&&!words.length)words.push('кот','кошка','собака');
 if(pets&&(words.some(w=>!groupOf(w))||new Set(words.map(groupOf)).size!==2))throw Error('Для двух групп укажите «кот, кошка, собака» или отключите разделение.');
 const count=Number($('count').value);if(!Number.isInteger(count)||count<1||count>100)throw Error('Укажите от 1 до 100 победителей.');const lines=$('raw').value.split(/\r?\n/).filter(s=>s.trim());if(!lines.length)throw Error('Добавьте комментарии.');const all=lines.map((line,i)=>{const a=line.split('|');if(a.length<3||!a[0].trim()||!a.slice(2).join('|').trim())throw Error('Проверьте строку '+(i+1)+': имя | ID | комментарий.');return {name:a[0].trim(),id:a[1].trim(),comment:a.slice(2).join('|').trim()}});const nameKey=p=>normalize(p.name).replace(/\s+/g,' ');
 const ids=new Map();
@@ -151,13 +152,13 @@ for(const p of all){
   ids.get(name).add(id);
 }
 const seen=new Set(),eligible=[],excluded=[];let duplicates=0,rejected=0;for(const p of all){const name=nameKey(p),known=ids.get(name);
-const match=tokens(p.comment).find(t=>words.includes(t));
+const match=!words.length||tokens(p.comment).find(t=>words.includes(t));
 if(!p.id&&match&&known?.size>1)throw Error('Есть тёзки. Укажите ID для '+p.name);
 const key=p.id?'id:'+profile(p.id):known?'id:'+[...known][0]:'name:'+name;
 if(!match){rejected++;excluded.push({...p,reason:'Нет кодового слова'});continue}if(seen.has(key)){duplicates++;excluded.push({...p,reason:'Повтор участника'});continue}seen.add(key);eligible.push(pets?{...p,group:groupOf(match)}:p)}if(count>eligible.length)throw Error('Допущено '+eligible.length+' участников. Уменьшите число победителей или проверьте список.');if(pets)for(const group of ['Кошки','Собаки']){
   if(!eligible.some(p=>p.group===group))throw Error('Нет участников в группе «'+group+'». Проверьте список или отключите разделение.');
 }
-snapshot={version:2,pets,post:$('post').value.trim(),words,count,all,eligible,excluded};lock(true);const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(snapshot)));digest=Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('');$('hash').textContent=digest;$('total').textContent=all.length;$('eligible').textContent=eligible.length;$('duplicates').textContent=duplicates;$('rejected').textContent=rejected;$('warning').textContent=all.some(p=>!p.id)?'Есть комментарии без ID: возможна неточная проверка повторов. Рекомендуется добавить ID всем участникам.':'';$('rows').replaceChildren();eligible.forEach((p,i)=>{const tr=document.createElement('tr');[i+1,p.name,p.id||'—',pets?p.group+' · '+p.comment:p.comment].forEach(s=>td(tr,s));$('rows').append(tr)});$('excluded').replaceChildren();excluded.forEach(p=>{const tr=document.createElement('tr');[p.name,p.id,p.comment,p.reason].forEach(s=>td(tr,s));$('excluded').append(tr)});$('review').hidden=false;$('draw').disabled=false;$('edit').disabled=false;$('review').scrollIntoView({behavior:'smooth'});}catch(e){lock(false);$('error').textContent=e.message}};
+snapshot={version:words.length?2:3,pets,post:$('post').value.trim(),words,count,all,eligible,excluded};lock(true);const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(snapshot)));digest=Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('');$('hash').textContent=digest;$('total').textContent=all.length;$('eligible').textContent=eligible.length;$('duplicates').textContent=duplicates;$('rejected').textContent=rejected;$('warning').textContent=all.some(p=>!p.id)?'Есть комментарии без ID: возможна неточная проверка повторов. Рекомендуется добавить ID всем участникам.':'';$('rows').replaceChildren();eligible.forEach((p,i)=>{const tr=document.createElement('tr');[i+1,p.name,p.id||'—',pets?p.group+' · '+p.comment:p.comment].forEach(s=>td(tr,s));$('rows').append(tr)});$('excluded').replaceChildren();excluded.forEach(p=>{const tr=document.createElement('tr');[p.name,p.id,p.comment,p.reason].forEach(s=>td(tr,s));$('excluded').append(tr)});$('review').hidden=false;$('draw').disabled=false;$('edit').disabled=false;$('review').scrollIntoView({behavior:'smooth'});}catch(e){lock(false);$('error').textContent=e.message}};
 
 $('edit').onclick=()=>{snapshot=null;digest='';$('review').hidden=true;lock(false);$('start').scrollIntoView()};
 $('saveList').onclick=()=>download('randomizer-list.json',{sha256:digest,snapshot});

@@ -1,4 +1,4 @@
-"""Verify a downloaded version 1 or 2 draw protocol: python verify.py results.json."""
+"""Verify a downloaded version 1, 2 or 3 draw protocol: python verify.py results.json."""
 import hashlib, json, sys, re
 
 def require(condition, message):
@@ -12,14 +12,14 @@ def profile(s):
     return re.sub(r'^id(?=\d+$)','',s)
 
 def verify(r):
-    s=r['snapshot']; require(type(s['version']) is int and s['version'] in (1,2),'Unsupported version')
+    s=r['snapshot']; require(type(s['version']) is int and s['version'] in (1,2,3),'Unsupported version')
     digest=hashlib.sha256(json.dumps(s,ensure_ascii=False,separators=(',',':')).encode()).hexdigest()
     require(digest==r['sha256'],'Hash mismatch')
-    require(isinstance(s['words'], list) and s['words'] and
+    require(isinstance(s['words'], list) and (s['words'] or s['version']==3) and
             all(isinstance(w, str) and w.isalnum() and w == norm(w) for w in s['words']),
             'Invalid code words')
     require(isinstance(s['all'], list) and isinstance(r['trace'], list), 'Invalid lists')
-    modern=s['version']==2
+    modern=s['version']>=2
     pets=s['pets'] if modern else False
     groups={'кот':'Кошки','кошка':'Кошки','собака':'Собаки'}
     require(type(pets) is bool and (not pets or (s['count']==2 and
@@ -39,7 +39,7 @@ def verify(r):
                 p['name'].strip() and p['comment'].strip(), 'Invalid comment')
         key='id:'+profile(p['id']) if p['id'] else 'name:'+norm(p['name'])
         word=next((t for t in re.findall(r'[^\W_]+',norm(p['comment'])) if t in s['words']),None)
-        if not word: excluded.append(dict(p,reason='Нет кодового слова')); continue
+        if s["words"] and not word: excluded.append(dict(p,reason='Нет кодового слова')); continue
         if modern:
             known=ids.get(name(p),set())
             require(p['id'] or len(known)<2,'Ambiguous name')
